@@ -1,0 +1,104 @@
+{
+  "manifest": [
+    {
+      "discipline": "Mathematics",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Mathematics.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Computer Science",
+      "source_dataset": "Paperzilla 250",
+      "candidate_file": "data/literature_candidates/Computer Science.jsonl",
+      "candidate_count": 250,
+      "target_size": 250,
+      "actual_size": 250,
+      "status": "complete"
+    },
+    {
+      "discipline": "Physics",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Physics.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Chemistry",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Chemistry.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Biology",
+      "source_dataset": "ResearchBench integrated",
+      "candidate_file": "data/literature_candidates/Biology.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Astronomy / Space Science",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Astronomy Space Science.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Earth Science",
+      "source_dataset": "ResearchBench integrated",
+      "candidate_file": "data/literature_candidates/Earth Science.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Materials Science",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Materials Science.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Economics",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Economics.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Law",
+      "source_dataset": "ResearchBench",
+      "candidate_file": "data/literature_candidates/Law.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    },
+    {
+      "discipline": "Medicine",
+      "source_dataset": "IdeaBench",
+      "candidate_file": "data/literature_candidates/Medicine.jsonl",
+      "candidate_count": 200,
+      "target_size": 200,
+      "actual_size": 200,
+      "status": "complete"
+    }
+  ],
+  "validation_errors": []
+}

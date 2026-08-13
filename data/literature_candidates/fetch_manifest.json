@@ -1,0 +1,81 @@
+{
+  "manifest": [
+    {
+      "discipline": "Mathematics",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Mathematics.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Computer Science",
+      "target": 250,
+      "actual": 250,
+      "output": "data/literature_candidates/Computer Science.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Physics",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Physics.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Chemistry",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Chemistry.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Biology",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Biology.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Astronomy / Space Science",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Astronomy Space Science.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Earth Science",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Earth Science.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Materials Science",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Materials Science.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Economics",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Economics.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Law",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Law.jsonl",
+      "status": "complete"
+    },
+    {
+      "discipline": "Medicine",
+      "target": 200,
+      "actual": 200,
+      "output": "data/literature_candidates/Medicine.jsonl",
+      "status": "complete"
+    }
+  ]
+}

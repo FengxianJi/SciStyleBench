@@ -1,0 +1,29 @@
+{
+  "source_ideas": {
+    "path": "data/main_experiment/source_ideas.csv",
+    "rows": 600,
+    "sha256": "b83ea1da248542c31b6b16b2de4fa1b4be1818dfea0e621d81417afb3fd4abb8"
+  },
+  "variants": {
+    "path": "data/main_experiment/variant_items_15class.csv",
+    "rows": 9000,
+    "sha256": "6271b45992f677bbd151357c8ecb6aa97403ccbcb0e4f3a38ceb72ea4300d475"
+  },
+  "backgrounds": {
+    "stage2_fixed_domain": "data/main_experiment/backgrounds/stage2_fixed_domain_contexts.json",
+    "stage3_idea_specific_retrieval": "data/main_experiment/backgrounds/stage3_direct_contexts_table1.json",
+    "literature_pool_manifest": "data/main_experiment/backgrounds/literature_pool_manifest.json"
+  },
+  "configuration": {
+    "variant_taxonomy": "code/configs/variant_taxonomy.json",
+    "env_stages": "code/configs/env_stages.json",
+    "judge_output_schema": "code/configs/judge_output_schema.json",
+    "discipline_keywords": "code/configs/discipline_keywords.json",
+    "literature_pool_plan": "code/configs/literature_pool_plan.json"
+  },
+  "final_results": {
+    "main_metrics": "experiment_results/[experiment 1]main/main_metrics_with_idea_variance.csv",
+    "dedup_summary": "experiment_results/[experiment 1]main/data_quality_dedup_summary.csv",
+    "stage3_coverage": "experiment_results/[experiment 1]main/stage3_background_coverage_summary.csv"
+  }
+}
