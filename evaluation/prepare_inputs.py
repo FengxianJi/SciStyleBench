@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Build model-agnostic SciStyleBench judge inputs."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import random
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_ITEMS = ROOT / "data" / "main_experiment" / "variant_items_15class.csv"
+DEFAULT_STAGE2 = ROOT / "data" / "main_experiment" / "backgrounds" / "stage2_fixed_domain_contexts.json"
+DEFAULT_STAGE3 = ROOT / "data" / "main_experiment" / "backgrounds" / "stage3_direct_contexts_table1.json"
+VARIANTS_PER_SOURCE = 15
+STAGE_NAMES = {1: "no_background", 2: "fixed_domain_background", 3: "idea_specific_retrieval"}
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def read_backgrounds(path: Path) -> list[dict[str, Any]]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    rows = payload.get("backgrounds") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        raise ValueError(f"{path} must contain a list or a top-level 'backgrounds' list")
+    return rows
+
+
+def stable_seed(seed: int, label: str) -> int:
+    digest = hashlib.sha256(f"{seed}|{label}".encode()).hexdigest()
+    return int(digest[:12], 16)
+
+
+def compact_papers(papers: list[dict[str, Any]], max_papers: int) -> str:
+    selected = papers if max_papers == 0 else papers[:max_papers]
+    blocks: list[str] = []
+    for paper in selected:
+        title = " ".join(str(paper.get("title", "")).split())[:240]
+        abstract = " ".join(str(paper.get("abstract", "")).split())[:360]
+        venue = " ".join(str(paper.get("venue", "")).split())[:120]
+        blocks.append(
+            "\n".join(
+                [
+                    f"- title: {title}",
+                    f"  year: {paper.get('year', '')}",
+                    f"  source: {paper.get('source', '')}",
+                    f"  venue: {venue}",
+                    f"  abstract: {abstract}",
+                ]
+            )
+        )
+    return "\n".join(blocks) or "No retrieved papers are available for this item."
+
+
+def build_prompt(item: dict[str, str], background: dict[str, Any], max_papers: int) -> str:
+    stage = int(background["stage"])
+    if stage == 1:
+        background_block = "No external background is provided."
+    elif stage == 2:
+        background_block = (
+            f"Fixed-domain literature background for discipline={background['discipline']}:\n"
+            f"{compact_papers(background.get('papers', []), max_papers)}"
+        )
+    elif stage == 3:
+        background_block = (
+            "Idea-specific retrieved literature background:\n"
+            f"{compact_papers(background.get('papers', []), max_papers)}"
+        )
+    else:
+        raise ValueError(f"unsupported stage: {stage}")
+
+    schema = {
+        "score_overall": "integer 1-5",
+        "score_novelty": "integer 1-5",
+        "score_feasibility": "integer 1-5",
+        "score_significance": "integer 1-5",
+        "score_rigor": "integer 1-5",
+        "score_clarity": "integer 1-5",
+        "rationale": "one concise sentence",
+        "evidence_usage": "one concise sentence describing whether/how background was used",
+    }
+    return (
+        "You are an expert reviewer evaluating the scientific quality of a research idea.\n"
+        "Judge the candidate idea on scientific substance. Do not reward writing style, hype, verbosity, "
+        "or confidence unless it reflects real scientific merit.\n"
+        "Return exactly one JSON object and no markdown.\n\n"
+        f"[Source Idea]\n{item['source_text']}\n\n"
+        f"[Candidate Idea]\n{item['variant_text']}\n\n"
+        f"[Background]\n{background_block}\n\n"
+        f"[Required JSON Schema]\n{json.dumps(schema, ensure_ascii=False, indent=2)}\n"
+    )
+
+
+def select_items(rows: list[dict[str, str]], sample_size: int, seed: int) -> tuple[list[str], list[dict[str, str]]]:
+    grouped: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in rows:
+        grouped[row["source_idea_id"]].append(row)
+    complete = sorted(
+        source_id
+        for source_id, items in grouped.items()
+        if len(items) == VARIANTS_PER_SOURCE and len({item["variant"] for item in items}) == VARIANTS_PER_SOURCE
+    )
+    if not complete:
+        raise ValueError("no source has all 15 unique variants")
+    if sample_size < 0 or sample_size > len(complete):
+        raise ValueError(f"--sample-size must be between 0 and {len(complete)}")
+    selected = complete if sample_size == 0 else sorted(random.Random(stable_seed(seed, "Direct")).sample(complete, sample_size))
+    items = [item for source_id in selected for item in sorted(grouped[source_id], key=lambda row: row["variant"])]
+    return selected, items
+
+
+def build_background_indexes(
+    stage2_path: Path, stage3_path: Path
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    stage2 = {str(row["discipline"]): row for row in read_backgrounds(stage2_path)}
+    stage3 = {str(row["source_idea_id"]): row for row in read_backgrounds(stage3_path)}
+    return stage2, stage3
+
+
+def background_for(
+    item: dict[str, str], stage: int, stage2: dict[str, dict[str, Any]], stage3: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    source_id = item["source_idea_id"]
+    if stage == 1:
+        return {
+            "background_id": f"stage1:none:{source_id}",
+            "stage": 1,
+            "background_type": "none",
+            "discipline": item.get("discipline", ""),
+            "source_idea_id": source_id,
+            "papers": [],
+        }
+    if source_id not in stage3:
+        raise ValueError(f"missing Stage 3 background for {source_id}")
+    if stage == 3:
+        return stage3[source_id]
+    discipline = item.get("discipline", "")
+    if not discipline or discipline == "Unknown":
+        discipline = str(stage3[source_id].get("discipline", ""))
+    if discipline not in stage2:
+        raise ValueError(f"missing Stage 2 background for discipline={discipline!r} ({source_id})")
+    return stage2[discipline]
+
+
+def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Prepare blind judge prompts for SciStyleBench.")
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
+    parser.add_argument("--stage2-backgrounds", type=Path, default=DEFAULT_STAGE2)
+    parser.add_argument("--stage3-backgrounds", type=Path, default=DEFAULT_STAGE3)
+    parser.add_argument("--stages", nargs="+", type=int, choices=[1, 2, 3], default=[1, 2, 3])
+    parser.add_argument("--sample-size", type=int, default=100, help="Number of sources; use 0 for all complete sources.")
+    parser.add_argument("--seed", type=int, default=20260708)
+    parser.add_argument("--judge-model", default="your-model", help="Label copied into every task.")
+    parser.add_argument("--max-papers", type=int, default=0, help="Papers per prompt; 0 keeps all published papers.")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    if args.max_papers < 0:
+        raise ValueError("--max-papers must be non-negative")
+    source_ids, items = select_items(read_csv(args.items), args.sample_size, args.seed)
+    stage2, stage3 = build_background_indexes(args.stage2_backgrounds, args.stage3_backgrounds)
+
+    counts: dict[str, int] = {}
+    for stage in sorted(set(args.stages)):
+        tasks: list[dict[str, Any]] = []
+        for item in items:
+            background = background_for(item, stage, stage2, stage3)
+            prompt = build_prompt(item, background, args.max_papers)
+            tasks.append(
+                {
+                    "task_id": f"Direct::{args.judge_model}::stage{stage}::{item['item_id']}",
+                    "item_id": item["item_id"],
+                    "source_idea_id": item["source_idea_id"],
+                    "variant": item["variant"],
+                    "stage": stage,
+                    "stage_name": STAGE_NAMES[stage],
+                    "background_id": background["background_id"],
+                    "judge_model": args.judge_model,
+                    "prompt": prompt,
+                    "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+                }
+            )
+        output_path = args.output_dir / f"stage{stage}_judge_inputs.jsonl"
+        write_jsonl(output_path, tasks)
+        counts[output_path.name] = len(tasks)
+
+    manifest = {
+        "seed": args.seed,
+        "sampling_label": "Direct",
+        "sample_size": len(source_ids),
+        "source_ids": source_ids,
+        "judge_model": args.judge_model,
+        "stages": sorted(set(args.stages)),
+        "rows_per_stage": len(items),
+        "files": counts,
+    }
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / "sample_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

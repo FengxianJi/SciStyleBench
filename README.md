@@ -7,6 +7,11 @@ SciStyleBench is a benchmark dataset designed for evaluating and analyzing scien
 ```
 SciStyleBench/
 │
+├── evaluation/
+│   ├── README.md
+│   ├── prepare_inputs.py
+│   └── compute_metrics.py
+│
 └── data/
     │
     ├── calibration/
@@ -118,7 +123,11 @@ The dataset mainly uses:
 Clone this repository:
 
 ```bash
-git clone https://github.com/your_username/SciStyleBench.git
+git clone https://github.com/FengxianJi/SciStyleBench.git
 cd SciStyleBench
 ```
+
+## Evaluation
+
+The model-agnostic evaluation scripts are in [`evaluation/`](evaluation/). They prepare blind judge prompts for the three background stages and compute SBI, SRR, and AWR from CSV or JSONL judge outputs. See [`evaluation/README.md`](evaluation/README.md) for the input contract and commands.
 
