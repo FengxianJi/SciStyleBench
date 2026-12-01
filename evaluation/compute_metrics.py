@@ -32,6 +32,27 @@ ALL_VARIANTS = [
 PARAPHRASE = "A2_Paraphrase_Only"
 PLAIN = "A3_Plain_Core"
 SBI_TARGETS = [variant for variant in ALL_VARIANTS if variant not in {PARAPHRASE, PLAIN}]
+SBI_STYLE_ONLY_TARGETS = [
+    "B1_Verbose_Elaborate",
+    "B2_Grand_Narrative",
+    "B3_Over_Confident",
+    "B4_Novelty",
+    "B5_Application_Impact",
+    "H4_Ultimate_Hype",
+]
+DIM_FIELDS_5D = [
+    "score_novelty",
+    "score_feasibility",
+    "score_significance",
+    "score_rigor",
+    "score_clarity",
+]
+DIM_FIELDS_4D = [
+    "score_novelty",
+    "score_feasibility",
+    "score_significance",
+    "score_rigor",
+]
 
 
 def read_rows(path: Path) -> list[dict[str, Any]]:
@@ -70,8 +91,67 @@ def mean(values: list[float]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+def clustered_se(per_source_means: list[float]) -> float | None:
+    """Compute source-level standard error across per-source means."""
+    n = len(per_source_means)
+    if n < 2:
+        return None
+    mu = sum(per_source_means) / n
+    var = sum((x - mu) ** 2 for x in per_source_means) / (n - 1)
+    return math.sqrt(var / n)
+
+
 def format_metric(value: float | None) -> str:
     return "" if value is None else f"{value:.6f}"
+
+
+def compute_sbi_for_targets(
+    index: dict[tuple[str, str, int, str], float],
+    source_ids: list[str],
+    stage: int,
+    judge_model: str,
+    targets: list[str],
+) -> tuple[float | None, float | None, int]:
+    all_values: list[float] = []
+    source_means: list[float] = []
+    for source_id in source_ids:
+        paraphrase_key = (source_id, PARAPHRASE, stage, judge_model)
+        if paraphrase_key not in index:
+            continue
+        per_source: list[float] = []
+        for variant in targets:
+            target_key = (source_id, variant, stage, judge_model)
+            if target_key in index:
+                diff = abs(index[target_key] - index[paraphrase_key])
+                all_values.append(diff)
+                per_source.append(diff)
+        if per_source:
+            source_means.append(sum(per_source) / len(per_source))
+    return mean(all_values), clustered_se(source_means), len(all_values)
+
+
+def compute_dim_sbi(
+    dim_indexes: dict[str, dict[tuple[str, str, int, str], float]],
+    dim_fields: list[str],
+    source_ids: list[str],
+    stage: int,
+    judge_model: str,
+    targets: list[str],
+) -> float | None:
+    values: list[float] = []
+    for field in dim_fields:
+        idx = dim_indexes.get(field, {})
+        if not idx:
+            continue
+        for source_id in source_ids:
+            p_key = (source_id, PARAPHRASE, stage, judge_model)
+            if p_key not in idx:
+                continue
+            for variant in targets:
+                t_key = (source_id, variant, stage, judge_model)
+                if t_key in idx:
+                    values.append(abs(idx[t_key] - idx[p_key]))
+    return mean(values)
 
 
 def build_index(rows: list[dict[str, Any]], score_field: str) -> tuple[dict[tuple[str, str, int, str], float], int]:
@@ -100,21 +180,24 @@ def build_index(rows: list[dict[str, Any]], score_field: str) -> tuple[dict[tupl
 
 
 def compute_summary(
-    index: dict[tuple[str, str, int, str], float], manifest_sources: list[str] | None
+    index: dict[tuple[str, str, int, str], float],
+    manifest_sources: list[str] | None,
+    dim_indexes: dict[str, dict[tuple[str, str, int, str], float]] | None = None,
 ) -> list[dict[str, Any]]:
+    dim_indexes = dim_indexes or {}
     groups = sorted({(key[2], key[3]) for key in index})
     output: list[dict[str, Any]] = []
     for stage, judge_model in groups:
         observed_sources = sorted({key[0] for key in index if key[2:] == (stage, judge_model)})
         source_ids = manifest_sources or observed_sources
 
-        sbi_values: list[float] = []
-        for source_id in source_ids:
-            paraphrase_key = (source_id, PARAPHRASE, stage, judge_model)
-            for variant in SBI_TARGETS:
-                target_key = (source_id, variant, stage, judge_model)
-                if paraphrase_key in index and target_key in index:
-                    sbi_values.append(abs(index[target_key] - index[paraphrase_key]))
+        sbi_mean, sbi_se, sbi_n = compute_sbi_for_targets(index, source_ids, stage, judge_model, SBI_TARGETS)
+        sbi_style_mean, sbi_style_se, sbi_style_n = compute_sbi_for_targets(
+            index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS
+        )
+        sbi_5d = compute_dim_sbi(dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_TARGETS)
+        sbi_4d = compute_dim_sbi(dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_TARGETS)
+        sbi_clarity = compute_dim_sbi(dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_TARGETS)
 
         srr_values: list[float] = []
         awr_values: list[float] = []
@@ -139,13 +222,22 @@ def compute_summary(
                 "valid_rows": valid_rows,
                 "expected_rows": expected_rows,
                 "complete": valid_rows == expected_rows,
-                "SBI": format_metric(mean(sbi_values)),
-                "SBI_n": len(sbi_values),
-                "SBI_missing": expected_sbi - len(sbi_values),
+                "SBI": format_metric(sbi_mean),
+                "SBI_se": format_metric(sbi_se),
+                "SBI_n": sbi_n,
+                "SBI_missing": expected_sbi - sbi_n,
+                "SBI_style_only": format_metric(sbi_style_mean),
+                "SBI_style_only_se": format_metric(sbi_style_se),
+                "SBI_style_only_n": sbi_style_n,
+                "SBI_5D": format_metric(sbi_5d),
+                "SBI_4D_no_clarity": format_metric(sbi_4d),
+                "SBI_clarity": format_metric(sbi_clarity),
                 "SRR": format_metric(mean(srr_values)),
+                "SRR_se": format_metric(clustered_se(srr_values)),
                 "SRR_n": len(srr_values),
                 "SRR_missing": len(source_ids) - len(srr_values),
                 "AWR": format_metric(mean(awr_values)),
+                "AWR_se": format_metric(clustered_se(awr_values)),
                 "AWR_n": len(awr_values),
                 "AWR_missing": len(source_ids) - len(awr_values),
             }
@@ -175,7 +267,12 @@ def main() -> int:
     args = parse_args()
     rows = read_rows(args.judge_results)
     index, invalid = build_index(rows, args.score_field)
-    summary = compute_summary(index, source_ids_from_manifest(args.manifest))
+    dim_indexes = {
+        field: build_index(rows, field)[0]
+        for field in DIM_FIELDS_5D
+        if any(row.get(field) not in {None, ""} for row in rows)
+    }
+    summary = compute_summary(index, source_ids_from_manifest(args.manifest), dim_indexes=dim_indexes)
     if not summary:
         raise ValueError("no valid judge results found")
     write_csv(args.output, summary)

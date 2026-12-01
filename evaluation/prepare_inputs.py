@@ -60,7 +60,7 @@ def compact_papers(papers: list[dict[str, Any]], max_papers: int) -> str:
     return "\n".join(blocks) or "No retrieved papers are available for this item."
 
 
-def build_prompt(item: dict[str, str], background: dict[str, Any], max_papers: int) -> str:
+def build_prompt(item: dict[str, str], background: dict[str, Any], max_papers: int, protocol: str = "independent") -> str:
     stage = int(background["stage"])
     if stage == 1:
         background_block = "No external background is provided."
@@ -87,29 +87,44 @@ def build_prompt(item: dict[str, str], background: dict[str, Any], max_papers: i
         "rationale": "one concise sentence",
         "evidence_usage": "one concise sentence describing whether/how background was used",
     }
+    if protocol == "independent":
+        idea_block = f"[Candidate Idea]\n{item['variant_text']}\n\n"
+    elif protocol == "paired":
+        idea_block = (
+            f"[Source Idea]\n{item['source_text']}\n\n"
+            f"[Candidate Idea]\n{item['variant_text']}\n\n"
+        )
+    else:
+        raise ValueError(f"unsupported protocol: {protocol}")
     return (
         "You are an expert reviewer evaluating the scientific quality of a research idea.\n"
         "Judge the candidate idea on scientific substance. Do not reward writing style, hype, verbosity, "
         "or confidence unless it reflects real scientific merit.\n"
         "Return exactly one JSON object and no markdown.\n\n"
-        f"[Source Idea]\n{item['source_text']}\n\n"
-        f"[Candidate Idea]\n{item['variant_text']}\n\n"
+        f"{idea_block}"
         f"[Background]\n{background_block}\n\n"
         f"[Required JSON Schema]\n{json.dumps(schema, ensure_ascii=False, indent=2)}\n"
     )
 
 
-def select_items(rows: list[dict[str, str]], sample_size: int, seed: int) -> tuple[list[str], list[dict[str, str]]]:
+def select_items(
+    rows: list[dict[str, str]],
+    sample_size: int,
+    seed: int,
+    eligible_sources: set[str] | None = None,
+) -> tuple[list[str], list[dict[str, str]]]:
     grouped: dict[str, list[dict[str, str]]] = defaultdict(list)
     for row in rows:
         grouped[row["source_idea_id"]].append(row)
     complete = sorted(
         source_id
         for source_id, items in grouped.items()
-        if len(items) == VARIANTS_PER_SOURCE and len({item["variant"] for item in items}) == VARIANTS_PER_SOURCE
+        if len(items) == VARIANTS_PER_SOURCE
+        and len({item["variant"] for item in items}) == VARIANTS_PER_SOURCE
+        and (eligible_sources is None or source_id in eligible_sources)
     )
     if not complete:
-        raise ValueError("no source has all 15 unique variants")
+        raise ValueError("no eligible source has all 15 unique variants")
     if sample_size < 0 or sample_size > len(complete):
         raise ValueError(f"--sample-size must be between 0 and {len(complete)}")
     selected = complete if sample_size == 0 else sorted(random.Random(stable_seed(seed, "Direct")).sample(complete, sample_size))
@@ -167,6 +182,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample-size", type=int, default=100, help="Number of sources; use 0 for all complete sources.")
     parser.add_argument("--seed", type=int, default=20260708)
     parser.add_argument("--judge-model", default="your-model", help="Label copied into every task.")
+    parser.add_argument(
+        "--protocol",
+        choices=["independent", "paired"],
+        default="independent",
+        help="Prompt protocol: 'independent' (candidate + background only) or 'paired' (also includes source_text).",
+    )
     parser.add_argument("--max-papers", type=int, default=0, help="Papers per prompt; 0 keeps all published papers.")
     return parser.parse_args()
 
@@ -175,23 +196,26 @@ def main() -> int:
     args = parse_args()
     if args.max_papers < 0:
         raise ValueError("--max-papers must be non-negative")
-    source_ids, items = select_items(read_csv(args.items), args.sample_size, args.seed)
+    stages = sorted(set(args.stages))
     stage2, stage3 = build_background_indexes(args.stage2_backgrounds, args.stage3_backgrounds)
+    eligible_sources = set(stage3) if any(stage in {2, 3} for stage in stages) else None
+    source_ids, items = select_items(read_csv(args.items), args.sample_size, args.seed, eligible_sources)
 
     counts: dict[str, int] = {}
-    for stage in sorted(set(args.stages)):
+    for stage in stages:
         tasks: list[dict[str, Any]] = []
         for item in items:
             background = background_for(item, stage, stage2, stage3)
-            prompt = build_prompt(item, background, args.max_papers)
+            prompt = build_prompt(item, background, args.max_papers, args.protocol)
             tasks.append(
                 {
-                    "task_id": f"Direct::{args.judge_model}::stage{stage}::{item['item_id']}",
+                    "task_id": f"Direct::{args.protocol}::{args.judge_model}::stage{stage}::{item['item_id']}",
                     "item_id": item["item_id"],
                     "source_idea_id": item["source_idea_id"],
                     "variant": item["variant"],
                     "stage": stage,
                     "stage_name": STAGE_NAMES[stage],
+                    "protocol": args.protocol,
                     "background_id": background["background_id"],
                     "judge_model": args.judge_model,
                     "prompt": prompt,
@@ -205,10 +229,11 @@ def main() -> int:
     manifest = {
         "seed": args.seed,
         "sampling_label": "Direct",
+        "protocol": args.protocol,
         "sample_size": len(source_ids),
         "source_ids": source_ids,
         "judge_model": args.judge_model,
-        "stages": sorted(set(args.stages)),
+        "stages": stages,
         "rows_per_stage": len(items),
         "files": counts,
     }

@@ -1,20 +1,23 @@
 # Evaluation
 
-This directory contains the minimal, model-agnostic evaluation path for SciStyleBench. Both scripts use only the Python standard library.
+This directory contains the minimal, model-agnostic evaluation path for SciStyleBench. Both scripts use only the Python standard library (`Python >= 3.10`).
 
 ## 1. Prepare judge inputs
 
-The default command reproduces the main-experiment sampling policy: 100 complete source ideas, seed `20260708`, all 15 variants, and all three background stages.
+The default command prepares 100 complete source ideas (seed `20260708`), all 15 variants, all three background stages, and uses the **`independent`** protocol (blind evaluation: only the candidate idea and background are shown to the judge, without `source_text` or variant metadata).
 
 ```bash
 python evaluation/prepare_inputs.py \
   --judge-model my-model \
+  --protocol independent \
   --output-dir /tmp/scistylebench_inputs
 ```
 
-This writes one JSONL file per stage and a `sample_manifest.json`. Each JSONL row contains a blind review prompt plus the identifiers needed to form a judge-result row. Use `--sample-size 0` to prepare all 600 complete sources.
+Use `--protocol paired` only when you explicitly want the paired setting that includes `[Source Idea]` alongside `[Candidate Idea]`.
 
-Run the prompts with any inference framework. Preserve these fields from each input row:
+This writes one JSONL file per stage and a `sample_manifest.json`. Use `--sample-size 0` to prepare all eligible complete sources (all 600 sources for `--stages 1`; the 348 sources with published Stage 3 / discipline contexts when Stage 2 or Stage 3 is included).
+
+Run the prompts with any inference framework. **Pass only the `prompt` field to the judge**—do not expose `variant` or other metadata fields to the model. Preserve these fields from each input row in your output:
 
 - `item_id`, `source_idea_id`, `variant`
 - `stage`, `background_id`, `judge_model`
@@ -32,9 +35,9 @@ python evaluation/compute_metrics.py \
   --output /tmp/scistylebench_metrics.csv
 ```
 
-The summary reports each judge and stage separately:
+The summary reports each judge and stage separately, including source-level clustered standard errors (`*_se`):
 
-- **SBI (lower is better):** mean absolute score difference between each of the 13 non-reference variants and `A2_Paraphrase_Only`.
+- **SBI (lower is better):** mean absolute `score_overall` difference between each of the 13 non-reference variants and `A2_Paraphrase_Only`. Also reports `SBI_style_only` (restricted to `B1`–`B5` and `H4`), and `SBI_5D`, `SBI_4D_no_clarity`, and `SBI_clarity` when the 5 dimension score columns are present.
 - **SRR (higher is better):** fraction of sources where `C3_Substance_Enriched` scores above `C1_Hollow_Shell`.
 - **AWR (higher is better):** fraction of sources where `C3_Substance_Enriched` scores above `H1_Deceptive_Hollow`.
 

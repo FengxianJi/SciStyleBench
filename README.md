@@ -1,8 +1,8 @@
-# SciStyleBench Dataset
+# SciStyleBench
 
-SciStyleBench is a benchmark dataset designed for evaluating and analyzing scientific writing style generation and transformation. The dataset provides curated scientific literature candidates, human annotation data, and experimental resources across multiple academic domains.
+SciStyleBench is the benchmark dataset and evaluation toolkit for *Style Wins, Substance Loses: A Diagnosis of LLM-as-Judge in Idea Generation* (AAAI-27). It evaluates whether LLM-as-Judge systems reward surface writing style over scientific substance across 600 source ideas, 15 controlled style/substance variants (`A/B/C/H` = `3/5/3/4`), and three literature background stages.
 
-## Dataset Structure
+## Repository Structure
 
 ```
 SciStyleBench/
@@ -16,8 +16,7 @@ SciStyleBench/
     │
     ├── calibration/
     │   ├── human_annotation_source10_variants150.csv
-    │   ├── human_annotation_source10_variants150_scored.csv
-    │   └── README.md
+    │   └── human_annotation_source10_variants150_scored.csv
     │
     ├── literature_candidates/
     │   ├── Astronomy Space Science.jsonl
@@ -31,15 +30,13 @@ SciStyleBench/
     │   ├── Mathematics.jsonl
     │   ├── Medicine.jsonl
     │   ├── Physics.jsonl
-    │   ├── fetch_manifest.json
-    │   └── README.md
+    │   └── fetch_manifest.json
     │
     └── main_experiment/
         │
         ├── manifest.json
         ├── source_ideas.csv
         ├── variant_items_15class.csv
-        ├── README.md
         │
         └── backgrounds/
             ├── literature_pool_manifest.json
@@ -51,15 +48,15 @@ SciStyleBench/
 
 ### 1. Calibration Data
 
-The `calibration/` directory contains human annotation resources used for evaluation calibration and score analysis.
+The `calibration/` directory contains the 10-source, 150-variant calibration subset used for annotation quality and rubric calibration analysis.
 
 Files:
 
 - `human_annotation_source10_variants150.csv`
-  - Human annotation results for source samples and generated variants.
+  - Multi-reviewer human annotation scores (`human_reviewer_1`–`human_reviewer_4` across `BRF`, `VEQ`, `CNS`, and `overall`) for the 150 calibration variants.
 
 - `human_annotation_source10_variants150_scored.csv`
-  - Simulated scoring results for annotation analysis.
+  - Human annotation results with filled `human_*` rubric scores and pass/fail judgments for the 150 calibration variants.
 
 ---
 
@@ -129,5 +126,5 @@ cd SciStyleBench
 
 ## Evaluation
 
-The model-agnostic evaluation scripts are in [`evaluation/`](evaluation/). They prepare blind judge prompts for the three background stages and compute SBI, SRR, and AWR from CSV or JSONL judge outputs. See [`evaluation/README.md`](evaluation/README.md) for the input contract and commands.
+The model-agnostic evaluation scripts are in [`evaluation/`](evaluation/). They prepare blind judge prompts (defaulting to the `independent` protocol without leaking `source_text` or variant metadata, with optional `paired` mode) across the three background stages and compute `SBI`, `SRR`, and `AWR` with source-level clustered standard errors from CSV or JSONL judge outputs. See [`evaluation/README.md`](evaluation/README.md) for the input contract and commands.
 
