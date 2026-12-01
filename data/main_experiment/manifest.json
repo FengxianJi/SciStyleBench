@@ -12,7 +12,7 @@
   "backgrounds": {
     "stage2_fixed_domain": "data/main_experiment/backgrounds/stage2_fixed_domain_contexts.json",
     "stage3_idea_specific_retrieval": "data/main_experiment/backgrounds/stage3_direct_contexts_table1.json",
-    "stage3_source_count": 348,
+    "stage3_source_count": 600,
     "literature_pool_manifest": "data/main_experiment/backgrounds/literature_pool_manifest.json"
   }
 }

@@ -15,7 +15,7 @@ python evaluation/prepare_inputs.py \
 
 Use `--protocol paired` only when you explicitly want the paired setting that includes `[Source Idea]` alongside `[Candidate Idea]`.
 
-This writes one JSONL file per stage and a `sample_manifest.json`. Use `--sample-size 0` to prepare all eligible complete sources (all 600 sources for `--stages 1`; the 348 sources with published Stage 3 / discipline contexts when Stage 2 or Stage 3 is included).
+This writes one JSONL file per stage and a `sample_manifest.json`. Use `--sample-size 0` to prepare all 600 complete sources across all stages.
 
 Run the prompts with any inference framework. **Pass only the `prompt` field to the judge**—do not expose `variant` or other metadata fields to the model. Preserve these fields from each input row in your output:
 
