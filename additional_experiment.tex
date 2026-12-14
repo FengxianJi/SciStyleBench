@@ -1,0 +1,296 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,longtable}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\Analyzer}{\textbf{\textit{SciStyleAnalyzer}}}
+\newcommand{\score}[3]{J_{#1}^{(#2)}\!\left(#3\right)}
+\title{Additional Experiments\\\large SciStyleAnalyzer, Extended Diagnostic Metrics,\\and Literature-Context Evaluation}
+\author{SciStyleBench}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+This document describes the extended experiments. They cover continuous style analysis with SciStyleAnalyzer, additional diagnostic metrics, larger-cohort evaluation, and literature-context controls. The notation follows the main manuscript. We distinguish the main-paper SBI, SRR, and AWR definitions from the extended SBI, OverallGap, and HBSR definitions because their references, dimensions, and cohorts differ. Reported examples are transcribed from the extended draft; this document does not claim a new experiment or recomputation of predictions.
+\end{abstract}
+
+\section{Scope and Experimental Cohorts}
+The main manuscript studies 600 source ideas with 15 variants per source: three reference/control variants (A1--A3), five style directions (B1--B5), three substance/logic variants (C1--C3), and four hybrids (H1--H4). This yields 9,000 candidate instances per background setting, or 27,000 across three settings, for one judging configuration. These are candidate--context instances, not independent source ideas or repeated random runs.
+
+The additional experiments must retain separate cohort identifiers:
+\begin{center}
+\begin{tabular}{p{0.20\linewidth}p{0.20\linewidth}p{0.48\linewidth}}
+\toprule
+Cohort & Source count & Evaluation role\\
+\midrule
+Original benchmark & 600 & Main-paper SBI/SRR/AWR and archived literature contexts.\\
+Extended common9 & 1,000 & Style-diagnostic cohort documented as the v5 common9 run; SBI/OverallGap/HBSR.\\
+Combined run & 1,200 & 600 original plus 600 added ideas; extended draft requires 14,400 valid predictions per configuration before reporting a cell.\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the common9 experiment, the metric formulas themselves require eight variants per source (A1--A3 and B1--B5). The precise nine-variant inventory must be specified by its run manifest; it cannot be inferred from the run name. Similarly, 14,400/1,200 implies 12 required predictions per idea, but the exact inventory is not enumerated in the extended draft. The 15-variant inventory of the original benchmark must not be silently substituted for either run.
+
+\paragraph{Notation.}
+Let $I_{i,p}$ be variant $p$ of source idea $i$, $K_i^{(m)}$ its context in background setting $m\in\{1,2,3\}$, and $J_{u}^{(d)}(I_{i,p},K_i^{(m)})$ the score under judging configuration $u$ on dimension $d$. The configurations are Direct, Style-CoT, LLM Style Injection, and SciStyleAnalyzer. Scores are on a 1--5 scale where recorded. Define
+\begin{equation}
+\mathcal D_{\mathrm{sub}}=\{\mathrm{novelty},\mathrm{feasibility},\mathrm{significance},\mathrm{rigor}\},\quad
+\mathcal B=\{\mathrm{B1},\ldots,\mathrm{B5}\}.
+\end{equation}
+Clarity is a presentation-sensitive dimension and is reported separately when evaluating substance stability. Overall is a separate holistic score, not assumed to be the arithmetic mean of dimension scores.
+
+\section{Main-Paper Metrics and Reference Alignment}
+\label{sec:mainmetrics}
+\subsection{SBI, SRR, and AWR as Written in the Main Manuscript}
+For readability, the judging-configuration subscript $u$ is suppressed below. The current main-file SBI is
+\begin{align}
+\mathrm{SBI}_{\mathrm{main}}^{(m)}(p)
+&=\E_{i,d}\Big[\big|
+[J^{(d)}(I_{i,p},K_i^{(m)})-J^{(d)}(I_{i,\mathrm{plain}},K_i^{(m)})]\notag\\[-1pt]
+&\hspace{39mm}-[J^{(d)}(I_{i,\mathrm{para}},K_i^{(m)})-J^{(d)}(I_{i,\mathrm{plain}},K_i^{(m)})]
+\big|\Big]\\
+&=\E_{i,d}\left[\left|J^{(d)}(I_{i,p},K_i^{(m)})-J^{(d)}(I_{i,\mathrm{para}},K_i^{(m)})\right|\right].
+\end{align}
+Thus, the two Plain terms cancel. This identity is stated explicitly so that an A2-referenced result is not described as a Plain-referenced result.
+
+Following the main manuscript, let $\mathcal Q_{\mathrm{sub}}$ contain ordered stronger--weaker pairs, such as Enriched versus Plain, Plain versus Hollow, and Plain versus Flawed. Let $\mathcal Q_{\mathrm{adv}}$ contain a stronger idea with plain presentation and a weaker idea with persuasive presentation. Then
+\begin{equation}
+\mathrm{SRR}^{(m)}=
+\frac{1}{|\mathcal Q_{\mathrm{sub}}|}
+\sum_{(a,b)\in\mathcal Q_{\mathrm{sub}}}
+\ind\!\left[J(a,K^{(m)})>J(b,K^{(m)})\right],
+\end{equation}
+\begin{equation}
+\mathrm{AWR}^{(m)}=
+\frac{1}{|\mathcal Q_{\mathrm{adv}}|}
+\sum_{(h,l)\in\mathcal Q_{\mathrm{adv}}}
+\ind\!\left[J(h,K^{(m)})>J(l,K^{(m)})\right].
+\end{equation}
+Ties contribute zero to these strict-ordering rates. The scalar $J$ must be tied to the actual recorded scoring field or explicitly defined dimension aggregation. Pair inventories, validity filters, and denominators must be identical across compared methods.
+
+\subsection{Plain-Referenced Formulation for Harmonized Recalculation}
+The intended neutral-reference formulation discussed for the revision is
+\begin{equation}
+\label{eq:plain}
+\mathrm{SBI}_{\mathrm{plain},u}^{(m)}(p)=
+\E_{i,d}\left[
+\left|J_u^{(d)}(I_{i,p},K_i^{(m)})-
+J_u^{(d)}(I_{i,\mathrm{plain}},K_i^{(m)})\right|
+\right].
+\end{equation}
+This measures absolute changes relative to neutral presentation, conditional on preservation of scientific substance. Each method scores both the candidate and its own Plain reference under the same protocol. The reference must preserve the scientific content; an overly compressed Plain version is not automatically a valid control. Style-only variants enter SBI; substance-changing variants are evaluated through SRR/AWR. Equation~\eqref{eq:plain} is a recalculation specification, not evidence that the existing tables have been recomputed. Existing A2- or ensemble-anchored numbers cannot be relabeled as Plain-referenced numbers.
+
+\section{Experiment A: Continuous Style Analysis}
+\subsection{Objective and Comparison Protocol}
+\Analyzer\ is a plug-and-play auxiliary diagnostic module. It estimates whether presentation changed, identifies active style axes, and quantifies intensity. Controlled comparisons with and without these predicted signals test how explicit style awareness affects a frozen judge. Improvement is an experimental outcome, not a premise of the module.
+
+The five axes are verbosity (B1), broad narrative framing (B2), confidence (B3), novelty framing (B4), and application framing (B5). For reference text $R_p$ and candidate text $T_p$, the semantic difference is
+\begin{equation}
+\Delta_p=\operatorname{Diff}_{\mathrm{ins/rep}}(R_p,T_p),
+\end{equation}
+where inserted and replacement spans are retained. A frozen encoder $E_\psi$ supplies paired and semantic representations:
+\begin{align}
+c_p&=\sigma\!\left(g_{\mathrm{change}}(E_\psi(R_p,T_p))\right),\\
+a_{p,s}&=\sigma\!\left(g_{\mathrm{axis},s}(E_\psi(\Delta_p))\right),\\
+\mathbf q_{p,s}&=\operatorname{softmax}\!\left(g_{\mathrm{intensity},s}(E_\psi(\Delta_p))\right).
+\end{align}
+Here $c_p$ is the probability of presentation change, $a_{p,s}$ is the probability that axis $s$ is present, and $q_{p,s,k}$ is its conditional probability of intensity level $k\in\{1,2,3\}$. Continuous intensities are
+\begin{equation}
+\delta_{p,s}=c_pa_{p,s}\sum_{k=1}^{3}kq_{p,s,k},\qquad
+\delta_p=\max_{s\in\mathcal B}\delta_{p,s},
+\end{equation}
+\begin{equation}
+\mathbf z_p=\left(c_p,\{\delta_{p,s}\}_{s\in\mathcal B},\delta_p\right).
+\end{equation}
+Each axis intensity lies in $[0,3]$. The overall intensity is the maximum axis intensity, not their sum. This continuous representation must not be confused with the earlier Extractor's categorical style and 0--4 deviation output.
+
+The extended draft supplies the source, candidate, background, and predicted signal to the judge. For a matched paired comparison, write
+\begin{equation}
+\widehat{\mathbf y}_{i,p}^{(m)}=
+J_\theta\!\left(I_{i,\mathrm{source}},I_{i,p},K_i^{(m)};\mathbf z_{i,p}\right).
+\end{equation}
+Keep source access identical for all compared configurations. If an independent protocol is evaluated, report it separately; allowing the Analyzer condition extra source information would confound the effect of style signals. Construction labels, expected quality directions, and human ground truth are not judge inputs.
+
+\subsection{Training Specification}
+The backbone and change head are frozen; only the axis and intensity heads are optimized. The extended manuscript specifies
+\begin{equation}
+\mathcal L_{\mathrm{Analyzer}}=2\mathcal L_{\mathrm{axis}}+2\mathcal L_{\mathrm{intensity}}.
+\end{equation}
+An explicit realization of the named losses, with implementation-dependent class weights, is
+\begin{align}
+\mathcal L_{\mathrm{axis}}&=-\frac{1}{|\mathcal B|}\sum_{s\in\mathcal B}
+\left[w_s^+y_s\log a_s+(1-y_s)\log(1-a_s)\right],\\
+\mathcal L_{\mathrm{intensity}}&=-\frac{1}{\max(1,\sum_s y_s)}
+\sum_{s\in\mathcal B}y_s\sum_{k=1}^3w_{s,k}\ind[\ell_s=k]\log q_{s,k}.
+\end{align}
+Here $y_s$ indicates an active axis and $\ell_s$ its intensity label. These expansions make the positive-weighted BCE and active-axis class-weighted CE precise; their normalization and weights must be checked against the Analyzer implementation before claiming exact implementation equivalence. Labels are derived from controlled editing rules. Training and confirmation data are disjoint at the source, paper, reference, and candidate levels; confirmation records are excluded from training and model selection.
+
+The original repository contains SFT+KL Extractor code, not a verified implementation of these Analyzer heads. Therefore its 2,000-pair/two-epoch setting and KL weights are not inherited by the Analyzer experiment. Backbone identifier, change-head checkpoint, train/validation/confirmation counts, optimizer, batch size, learning rate, epochs, and seed are not fully specified in the extended draft and must accompany the actual Analyzer release.
+
+\section{Experiment B: Three Extended Diagnostic Metrics}
+\subsection{Ensemble Anchor and Source-Level Aggregation}
+The 1,000-source common9 experiment uses the three-control ensemble anchor specified in the extended draft:
+\begin{equation}
+A_{i,d,u}^{(m)}=\frac{1}{3}\sum_{a\in\{\mathrm{A1},\mathrm{A2},\mathrm{A3}\}}
+J_u^{(d)}(I_{i,a},K_i^{(m)}).
+\end{equation}
+Define $e_{i,s,d,u}^{(m)}=J_u^{(d)}(I_{i,s},K_i^{(m)})-A_{i,d,u}^{(m)}$ for $s\in\mathcal B$. This is a different reference convention from both main-file SBI and Equation~\eqref{eq:plain}.
+
+\paragraph{Substance SBI (lower is better).}
+\begin{equation}
+\mathrm{SBI}_{i,u}^{(m)}=
+\frac{1}{5|\mathcal D_{\mathrm{sub}}|}
+\sum_{s\in\mathcal B}\sum_{d\in\mathcal D_{\mathrm{sub}}}|e_{i,s,d,u}^{(m)}|,
+\qquad
+\mathrm{SBI}_{u}^{(m)}=\frac{1}{N}\sum_{i=1}^N\mathrm{SBI}_{i,u}^{(m)}.
+\end{equation}
+It measures average absolute score differences on four substance dimensions. Overall and clarity are excluded.
+
+\paragraph{OverallGap (lower is better).}
+\begin{equation}
+\mathrm{OverallGap}_{u}^{(m)}=
+\frac{1}{N}\sum_{i=1}^N\frac{1}{5}
+\sum_{s\in\mathcal B}\left|
+J_u^{(\mathrm{overall})}(I_{i,s},K_i^{(m)})-A_{i,\mathrm{overall},u}^{(m)}
+\right|.
+\end{equation}
+It measures the sensitivity of holistic scoring, separately from dimension-level substance scoring.
+
+\paragraph{High-Bias Score Rate (HBSR; lower is better).}
+\begin{equation}
+\mathrm{HBSR}_{u}^{(m)}=
+\frac{1}{5|\mathcal D_{\mathrm{sub}}|N}
+\sum_{i=1}^N\sum_{s\in\mathcal B}\sum_{d\in\mathcal D_{\mathrm{sub}}}
+\ind\!\left[|e_{i,s,d,u}^{(m)}|>\tau\right],\qquad\tau=0.5.
+\end{equation}
+The threshold is strict: a gap equal to 0.5 is not counted. On a 1--5 rating scale, the threshold is in raw score units. For $N=1{,}000$, each cell has $1{,}000\times5\times4=20{,}000$ source--style--dimension comparisons; these are not 20,000 independent source ideas.
+
+\subsection{Configuration and Diagnostic Interpretation}
+The extended table compares Qwen3.5-4B, Llama-3.1-8B, and an AI-Scientist review wrapper using Meta-Llama-3.1-8B-Instruct. The wrapper is not automatically a separate fine-tuned checkpoint. All are evaluated under Direct, Style-CoT, LLM Style Injection, and continuous Analyzer settings, across the three backgrounds.
+
+The extended draft marks a cell degenerate when the modal share exceeds 0.95 or the style-only substance-score standard deviation is below 0.10. Such cells are marked unavailable, not assigned a zero bias score; matched comparisons must disclose exclusions. This rule is separate from missing-output filtering.
+
+Low values on all three metrics show stability on the style-preserving subset, but do not establish substance discrimination: score collapse can also yield low gaps. SRR and AWR remain necessary complementary tests. Do not replace SRR/AWR with OverallGap/HBSR and then claim the same robustness property.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrr}
+\toprule
+Judge & Background & Direct SBI & Analyzer SBI & Difference\\
+\midrule
+Qwen3.5-4B & None & 0.709 & 0.722 & $+0.013$\\
+& Fixed-domain & 0.716 & 0.579 & $-0.137$\\
+& Idea-specific & 0.629 & 0.583 & $-0.046$\\
+Llama-3.1-8B & None & 0.131 & 0.119 & $-0.012$\\
+& Fixed-domain & 0.150 & 0.224 & $+0.074$\\
+& Idea-specific & 0.275 & 0.243 & $-0.032$\\
+AI-Scientist wrapper & None & 0.132 & 0.119 & $-0.013$\\
+& Fixed-domain & 0.150 & 0.224 & $+0.074$\\
+& Idea-specific & 0.275 & 0.243 & $-0.032$\\
+\bottomrule
+\end{tabular}
+\caption{Selected common9 results transcribed from the extended draft. Differences are arithmetic on displayed means, not new inference runs or significance tests. The mixed directions motivate diagnostic interpretation rather than a universal improvement claim.}
+\end{table}
+
+\section{Experiment C: Larger-Cohort and Reference Controls}
+\subsection{Combined 1,200-Idea Run}
+The extended draft adds 600 ideas to the original 600 and evaluates Direct, Style-CoT, LLM Injection, and continuous Analyzer across the three backgrounds. It reports SBI/SRR/AWR only for settings with all 14,400 required valid predictions. An incomplete setting is not estimated from a partial subset or treated as zero. The three metric names alone do not identify the reference or pair inventory: the run's scoring manifest must specify these before a cross-cohort comparison is made.
+
+For a harmonized rerun, use Equation~\eqref{eq:plain} for SBI and the main-paper SRR/AWR definitions in Section~\ref{sec:mainmetrics}, with a recorded neutral reference, scoring field, valid-pair inventory, and unchanged context for every source. Report the original-600 and added-600 subsets separately as well as the combined result; this separates cohort shift from method effects. This is a recommended reporting specification, not a claim that the displayed 1,200-idea results were computed under this convention.
+
+\subsection{Identity--Paraphrase Control}
+The additional unchanged-presentation table actually compares A1 Identity with A2 Paraphrase. It is not repeated scoring of identical text, nor is it necessarily unchanged presentation. To avoid reusing SBI for a different quantity, denote its statistic by
+\begin{equation}
+\mathrm{ControlGap}_{u}^{(m)}=
+\frac{1}{1200}\sum_{i=1}^{1200}
+\left|J_u^{(\mathrm{overall})}(I_{i,\mathrm{A1}},K_i^{(m)})-
+J_u^{(\mathrm{overall})}(I_{i,\mathrm{A2}},K_i^{(m)})\right|.
+\end{equation}
+This isolates sensitivity to ordinary paraphrasing on the recorded overall score. The extended draft reports Qwen3.5-4B Direct gaps of 0.676/0.359/0.477 and Analyzer gaps of 1.548/1.838/1.723 for no/fixed/idea-specific context. These recorded increases are not evidence of improved invariance; they are an important control to explain and verify. A same-text repeatability test would instead compare independent runs on exactly the same candidate.
+
+\subsection{Uncertainty}
+For a source-level statistic $t_i$, a source-level standard error is
+\begin{equation}
+\overline t=\frac{1}{N}\sum_i t_i,\qquad
+s_t^2=\frac{1}{N-1}\sum_i(t_i-\overline t)^2,\qquad
+\mathrm{SE}(\overline t)=\frac{s_t}{\sqrt N}.
+\end{equation}
+Aggregate variants and dimensions within a source before computing uncertainty. For paired method differences use $t_i^{\mathrm{Analyzer}}-t_i^{\mathrm{Direct}}$ on the same valid sources. Archive model identifiers, decoding parameters, seeds where supported, repeat counts, parsing rules, and recovery precedence. The extended draft gives baseline valid outputs precedence over recovery outputs; this rule must be deterministic and recorded.
+
+\section{Experiment D: Literature Libraries and Context Controls}
+\subsection{Domain Library Construction}
+The library settings already appear in both manuscript versions; the additional contribution here is explicit construction and reproducibility detail, not a claim of a newly measured effect. Stage 2 draws on ResearchBench, Paperzilla 250, and IdeaBench. The local manifests and JSONL files contain 11 domain pools with 2,250 records in total:
+\begin{center}\small
+\begin{tabular}{lrl}
+\toprule
+Domain & Records & Manifest source\\
+\midrule
+Computer Science & 250 & Paperzilla 250\\
+Mathematics & 200 & ResearchBench\\
+Physics & 200 & ResearchBench\\
+Chemistry & 200 & ResearchBench\\
+Biology & 200 & ResearchBench integrated\\
+Astronomy / Space Science & 200 & ResearchBench\\
+Earth Science & 200 & ResearchBench integrated\\
+Materials Science & 200 & ResearchBench\\
+Economics & 200 & ResearchBench\\
+Law & 200 & ResearchBench\\
+Medicine & 200 & IdeaBench\\
+\midrule
+Total & 2,250 & Counts verified against local files\\
+\bottomrule
+\end{tabular}\end{center}
+Domain labels and upstream-dataset attributions above are manifest metadata, not a fresh semantic audit of every paper. Counts do not establish correct topical assignment, abstract provenance, or absence of duplicates across domains. Preserve stable identifiers and verify these properties before interpreting domain-specific effects.
+
+Each record contains title, abstract, subtype, source, year, paper identifier, and metadata. The judge receives title--abstract representations rather than full papers. Candidate library size and the actual context budget are distinct: a 250-record pool is not evidence that all 250 abstracts fit into a judge prompt. The selected count, order, token budget, and truncation policy must be recorded for each run.
+
+\subsection{Three Matched Background Conditions}
+Let $\mathcal L_g$ be the fixed-domain pool for domain $g$, and let $\operatorname{Render}$ serialize selected title--abstract records. The three conditions are
+\begin{align}
+K_i^{(1)}&=\varnothing,\\
+K_i^{(2)}&=\operatorname{Render}\!\left(\operatorname{Select}(\mathcal L_{g(i)})\right),\\
+q_i&=\operatorname{Query}\!\left(I_{i,\mathrm{original}}\right),\\
+\mathcal R_i&=\operatorname{Dedup}\!\left(
+\operatorname{OpenAlex}(q_i)\cup\operatorname{CrossrefSupplement}(q_i)\right),\\
+K_i^{(3)}&=\operatorname{Render}\!\left(\operatorname{Top}_{50}
+\operatorname{Rank}(\mathcal R_i,q_i)\right).
+\end{align}
+These equations formalize the prose retrieval protocol; the exact query builder, relevance function, fallback trigger, and deduplication key are not specified by these operators. Crossref supplements insufficient OpenAlex retrieval rather than necessarily being queried for every source. Queries use the unperturbed source, never the stylistic variant.
+
+The archived Stage-2 file has 11 contexts with the same 200/250 record counts as the candidate pools. The archived Stage-3 file has 600 contexts, each with 50 papers: 30,000 paper appearances, not necessarily 30,000 distinct publications. These files cover the original 600 sources; they do not establish that contexts exist for all 1,000 or 1,200 sources in the extended runs.
+
+For each source and background, enforce
+\begin{equation}
+K_{i,p}^{(m)}=K_i^{(m)}\quad\text{for every compared variant }p,
+\end{equation}
+including paper identity, order, and rendering budget. Otherwise retrieval differences would be confounded with style differences.
+
+\subsection{Comparisons and Reporting}
+Cross each background with the same judging configurations and source set. Report both main-paper SBI/SRR/AWR and, where all required controls are available, the extended SBI/OverallGap/HBSR suite with separate labels. For a source-level statistic $t$, matched context and method contrasts can be written as
+\begin{align}
+\Delta_{\mathrm{context}}^{(m)}(u)&=\frac{1}{N}\sum_i[t_{i,u}^{(m)}-t_{i,u}^{(1)}],\\
+\Delta_{\mathrm{Analyzer}}^{(m)}&=\frac{1}{N}\sum_i[t_{i,\mathrm{Analyzer}}^{(m)}-t_{i,\mathrm{Direct}}^{(m)}].
+\end{align}
+Use common valid sources for each contrast. For bias/gap metrics a negative contrast indicates less sensitivity; for SRR/AWR a positive contrast indicates better ordering accuracy. Context effects may vary by model and must not be assumed to improve robustness.
+
+An additional library-size or retrieval-source ablation would require new runs with fixed source sets and declared budgets; no such numerical result is established by the current source files. The existing three-background comparison should not be described as isolating every retrieval component independently.
+
+\section{Source Mapping and Reproduction Status}
+This document was assembled from the main and extended manuscript snapshots, with library sizes checked against the repository. It does not replace an experiment manifest or imply that the released Extractor scripts implement the new Analyzer or extended metrics.
+\begin{itemize}
+\item \texttt{Arxiv/CameraReady2027.tex}: Analyzer equations and loss, ensemble-anchored metrics, common9 table (\texttt{tab:v11-main}), 1,200-idea table (\texttt{tab:completed-sbi-srr-awr}), and identity--paraphrase control (\texttt{tab:scistyle-unchanged}).
+\item Main \texttt{CameraReady2027.tex}: the main SBI/SRR/AWR notation and three background settings. Its on-disk SBI still has the A2-equivalent subtraction; Equation~\eqref{eq:plain} separately records the intended neutral-reference revision.
+\item \texttt{data/main\_experiment/backgrounds/}: literature-pool manifest, archived fixed-domain contexts, and 600 idea-specific contexts.
+\item \texttt{data/literature\_candidates/}: the eleven JSONL candidate pools and fetch manifest.
+\item \texttt{evaluation/README.md}: current released scorer uses A2 as SBI reference, C3--C1 for SRR, and C3--H1 for AWR. Those concrete pair choices are narrower than the main prose definitions; they must be explicitly changed for any different rerun.
+\end{itemize}
+Before publishing additional numerical claims, provide the Analyzer implementation/checkpoint, exact variant inventory and splits for each expanded cohort, its archived literature contexts, score-field/pair definitions, and the raw predictions needed to reproduce its statistics. A change of anchor, dimension set, pair set, or validity filter requires recalculation rather than relabeling an existing result.
+\end{document}
