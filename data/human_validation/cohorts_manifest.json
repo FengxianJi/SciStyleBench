@@ -1,0 +1,47 @@
+{
+  "policy": "All human validation cohorts represent distinct evaluation scopes and must never be merged.",
+  "cohorts": [
+    {
+      "id": "calibration_10src_150",
+      "file": "data/calibration/human_annotation_source10_variants150_scored.csv",
+      "n_sources": 10,
+      "n_items": 150
+    },
+    {
+      "id": "table3_core_6styles_240",
+      "n_pairs": 240,
+      "substance_preserved_pct": 92.5,
+      "quality_relation_confirmed_pct": 89.7,
+      "agreement_pct": 97.8
+    },
+    {
+      "id": "expanded_8styles_320",
+      "n_pairs": 320,
+      "added_classes": ["B4_Novelty", "B5_Application_Impact"],
+      "substance_preserved": "298/320 (93.1%)",
+      "quality_relation_confirmed": "291/320 (90.9%)",
+      "agreement_pct": 97.8,
+      "h4_substance_preserved": "35/40",
+      "h4_quality_unchanged": "33/40"
+    },
+    {
+      "id": "c1_c3_ordering_240",
+      "n_pairs": 240,
+      "confirmed": "201/240 (83.8%)",
+      "breakdown": {"C1_Hollow_Shell": "68/80", "C2_Logic_Flawed": "67/80", "C3_Substance_Enriched": "66/80"},
+      "agreement_pct": 97.5,
+      "cohens_kappa": 0.955
+    },
+    {
+      "id": "audit_filtered_sbi_200_of_300",
+      "n_retained": 200,
+      "n_screened": 300,
+      "exclusions": {"content_change": 40, "quality_mismatch": 30, "unchanged_style": 20, "incomplete_output": 10}
+    },
+    {
+      "id": "human_confirmed_srr_awr",
+      "srr_pairs": 57,
+      "awr_pairs": 105
+    }
+  ]
+}

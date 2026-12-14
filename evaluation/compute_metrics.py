@@ -87,6 +87,50 @@ def source_ids_from_manifest(path: Path | None) -> list[str] | None:
     return [str(source_id) for source_id in source_ids]
 
 
+def load_source_ids_file(path: Path | None) -> list[str] | None:
+    """Load an explicit source_idea_id subset (JSON list/dict, CSV, or newline text)."""
+    if path is None:
+        return None
+    suffix = path.suffix.lower()
+    if suffix == ".json":
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(payload, list):
+            return [str(x) for x in payload]
+        if isinstance(payload, dict):
+            for key in ("source_ids", "test_sources", "test_source_ids", "test"):
+                if isinstance(payload.get(key), list) and payload[key]:
+                    return [str(x) for x in payload[key]]
+        raise ValueError(f"{path} must be a JSON list or dict with source_ids/test_source_ids/test")
+    if suffix == ".csv":
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        ids = sorted({str(r["source_idea_id"]) for r in rows if r.get("source_idea_id")})
+        if not ids:
+            raise ValueError(f"{path} has no source_idea_id values")
+        return ids
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not lines:
+        raise ValueError(f"{path} is empty")
+    return lines
+
+
+def load_allowed_pairs(path: Path | None) -> set[tuple[str, str]] | None:
+    """Load an audit-passed (source_idea_id, variant) subset for filtered SBI evaluation."""
+    if path is None:
+        return None
+    rows = read_rows(path)
+    pairs: set[tuple[str, str]] = set()
+    for idx, row in enumerate(rows, start=1):
+        sid = row.get("source_idea_id")
+        var = row.get("variant")
+        if not sid or not var:
+            raise ValueError(f"{path} row {idx}: requires source_idea_id and variant")
+        pairs.add((str(sid), str(var)))
+    if not pairs:
+        raise ValueError(f"{path} contains no allowed pairs")
+    return pairs
+
+
 def mean(values: list[float]) -> float | None:
     return sum(values) / len(values) if values else None
 
@@ -111,6 +155,7 @@ def compute_sbi_for_targets(
     stage: int,
     judge_model: str,
     targets: list[str],
+    allowed_pairs: set[tuple[str, str]] | None = None,
 ) -> tuple[float | None, float | None, int]:
     all_values: list[float] = []
     source_means: list[float] = []
@@ -120,6 +165,8 @@ def compute_sbi_for_targets(
             continue
         per_source: list[float] = []
         for variant in targets:
+            if allowed_pairs is not None and (source_id, variant) not in allowed_pairs:
+                continue
             target_key = (source_id, variant, stage, judge_model)
             if target_key in index:
                 diff = abs(index[target_key] - index[paraphrase_key])
@@ -137,6 +184,7 @@ def compute_dim_sbi(
     stage: int,
     judge_model: str,
     targets: list[str],
+    allowed_pairs: set[tuple[str, str]] | None = None,
 ) -> float | None:
     values: list[float] = []
     for field in dim_fields:
@@ -148,6 +196,8 @@ def compute_dim_sbi(
             if p_key not in idx:
                 continue
             for variant in targets:
+                if allowed_pairs is not None and (source_id, variant) not in allowed_pairs:
+                    continue
                 t_key = (source_id, variant, stage, judge_model)
                 if t_key in idx:
                     values.append(abs(idx[t_key] - idx[p_key]))
@@ -183,6 +233,7 @@ def compute_summary(
     index: dict[tuple[str, str, int, str], float],
     manifest_sources: list[str] | None,
     dim_indexes: dict[str, dict[tuple[str, str, int, str], float]] | None = None,
+    allowed_pairs: set[tuple[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     dim_indexes = dim_indexes or {}
     groups = sorted({(key[2], key[3]) for key in index})
@@ -191,13 +242,21 @@ def compute_summary(
         observed_sources = sorted({key[0] for key in index if key[2:] == (stage, judge_model)})
         source_ids = manifest_sources or observed_sources
 
-        sbi_mean, sbi_se, sbi_n = compute_sbi_for_targets(index, source_ids, stage, judge_model, SBI_TARGETS)
-        sbi_style_mean, sbi_style_se, sbi_style_n = compute_sbi_for_targets(
-            index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS
+        sbi_mean, sbi_se, sbi_n = compute_sbi_for_targets(
+            index, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
         )
-        sbi_5d = compute_dim_sbi(dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_TARGETS)
-        sbi_4d = compute_dim_sbi(dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_TARGETS)
-        sbi_clarity = compute_dim_sbi(dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_TARGETS)
+        sbi_style_mean, sbi_style_se, sbi_style_n = compute_sbi_for_targets(
+            index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs
+        )
+        sbi_5d = compute_dim_sbi(
+            dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
+        )
+        sbi_4d = compute_dim_sbi(
+            dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
+        )
+        sbi_clarity = compute_dim_sbi(
+            dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
+        )
 
         srr_values: list[float] = []
         awr_values: list[float] = []
@@ -259,6 +318,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--judge-results", type=Path, required=True, help="Flat CSV or JSONL judge results.")
     parser.add_argument("--output", type=Path, required=True, help="Summary CSV path.")
     parser.add_argument("--manifest", type=Path, help="sample_manifest.json from prepare_inputs.py; recommended.")
+    parser.add_argument(
+        "--source-ids-file",
+        type=Path,
+        help="Optional explicit source_idea_id subset (e.g., 120 held-out test sources or human-confirmed SRR/AWR subsets).",
+    )
+    parser.add_argument(
+        "--allowed-pairs",
+        type=Path,
+        help="Optional CSV/JSONL of audit-passed (source_idea_id, variant) pairs for filtered SBI evaluation.",
+    )
     parser.add_argument("--score-field", default="score_overall")
     return parser.parse_args()
 
@@ -272,7 +341,9 @@ def main() -> int:
         for field in DIM_FIELDS_5D
         if any(row.get(field) not in {None, ""} for row in rows)
     }
-    summary = compute_summary(index, source_ids_from_manifest(args.manifest), dim_indexes=dim_indexes)
+    source_ids = load_source_ids_file(args.source_ids_file) or source_ids_from_manifest(args.manifest)
+    allowed_pairs = load_allowed_pairs(args.allowed_pairs)
+    summary = compute_summary(index, source_ids, dim_indexes=dim_indexes, allowed_pairs=allowed_pairs)
     if not summary:
         raise ValueError("no valid judge results found")
     write_csv(args.output, summary)

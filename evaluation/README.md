@@ -13,7 +13,7 @@ python evaluation/prepare_inputs.py \
   --output-dir /tmp/scistylebench_inputs
 ```
 
-Use `--protocol paired` only when you explicitly want the paired setting that includes `[Source Idea]` alongside `[Candidate Idea]`.
+Use `--protocol paired` only when you explicitly want the paired setting that includes `[Source Idea]` alongside `[Candidate Idea]`. Use `--style-signals /path/to/predicted_signals.jsonl` to inject ONLY predicted style signals (`style_type`, `deviation_0_4`, `bias_control_hint`) for Extractor-assisted judging (forbidden ground-truth keys such as `variant_group` and `expected_quality_direction` are rejected).
 
 This writes one JSONL file per stage and a `sample_manifest.json`. Use `--sample-size 0` to prepare all 600 complete sources across all stages.
 
@@ -34,6 +34,10 @@ python evaluation/compute_metrics.py \
   --manifest /tmp/scistylebench_inputs/sample_manifest.json \
   --output /tmp/scistylebench_metrics.csv
 ```
+
+Optional subset filters:
+- `--source-ids-file /path/to/split_420_60_120.json`: restrict evaluation to a specific source set (e.g., the 120 held-out test sources or human-confirmed SRR/AWR subsets).
+- `--allowed-pairs /path/to/audit_passed_pairs.csv`: restrict SBI (including `SBI_5D`, `SBI_4D_no_clarity`, `SBI_clarity`) to human audit-passed `(source_idea_id, variant)` pairs (e.g., the 200/300 audit-passed subset).
 
 The summary reports each judge and stage separately, including source-level clustered standard errors (`*_se`):
 
