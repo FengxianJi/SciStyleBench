@@ -6,7 +6,7 @@ SciStyleBench is the benchmark dataset and evaluation toolkit for *Style Wins, S
 
 [Additional experiment settings and mathematical definitions (PDF)](additional_experiment.pdf) · [LaTeX source](additional_experiment.tex)
 
-The document describes SciStyleAnalyzer, the extended diagnostic metrics, larger-cohort controls, and literature-context evaluation. It distinguishes metric reference conventions and records which extended results are draft reports rather than newly recomputed experiments.
+The document describes SciStyleAnalyzer, the extended diagnostic metrics, larger-cohort controls, literature-context evaluation, and the full extended-manuscript result tables. It distinguishes metric reference conventions and records which extended results are draft reports rather than newly recomputed experiments.
 
 ## Repository Structure
 
