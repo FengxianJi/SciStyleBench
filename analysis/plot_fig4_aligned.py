@@ -161,6 +161,13 @@ def render_figure(data: dict[tuple[str, str, int], dict[str, float]], out_dir: P
     return [str(pdf_path), str(png_path)]
 
 
+def rel_posix(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify and plot Figure 4 aligned with Table 1.")
     parser.add_argument("--table1-csv", type=Path, default=DEFAULT_CSV)
@@ -170,13 +177,18 @@ def main() -> int:
 
     data = load_table1_data(args.table1_csv)
     checks = verify_key_cells(data)
-    outputs: list[str] = []
     if not args.verify_only:
-        outputs = render_figure(data, args.out_dir)
+        outputs = [rel_posix(Path(p)) for p in render_figure(data, args.out_dir)]
+    else:
+        outputs = [
+            rel_posix(p)
+            for p in (args.out_dir / "figure4_aligned.pdf", args.out_dir / "figure4_aligned.png")
+            if p.exists()
+        ]
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     verification = {
-        "source_csv": str(args.table1_csv),
+        "source_csv": rel_posix(args.table1_csv),
         "key_checks": checks,
         "outputs": outputs,
     }
