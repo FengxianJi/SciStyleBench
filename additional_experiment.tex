@@ -325,7 +325,7 @@ ai\_scientist review prompt wrapper on top of the unified v5 prompt.}
 \end{center}
 \clearpage
 \subsection{Separate Combined-Run SBI, SRR, and AWR Results}
-This table is retained as a separate mixed-content evaluation record; it is not the primary fixed-substance, style-only diagnostic result. Every method--judge row is retained, including incomplete settings. \texttt{TODO} is the source manuscript's unfinished-result marker and does not denote a numerical zero. Reported zero values remain zero.
+This table is retained as a separate mixed-content evaluation record, outside the primary fixed-substance style-only evaluation. Only method--judge rows with complete reported results in all three background settings are shown. Reported zero values remain zero.
 
 \begin{center}
 \begin{minipage}{\linewidth}
@@ -347,7 +347,6 @@ This table is retained as a separate mixed-content evaluation record; it is not 
 \midrule
 \multicolumn{10}{l}{\textbf{Direct}} \\
 Qwen3.5-4B & $0.551_{0.010}$ & $0.823_{0.016}$ & $0.915_{0.011}$ & $0.200_{0.008}$ & $0.698_{0.019}$ & $0.807_{0.016}$ & $0.314_{0.008}$ & $0.822_{0.016}$ & $0.827_{0.015}$ \\
-Llama-3.1-8B & TODO & TODO & TODO & TODO & TODO & TODO & TODO & TODO & TODO \\
 AI-Scientist-Llama3.1-8B & $0.218_{0.009}$ & $0.358_{0.020}$ & $0.642_{0.020}$ & $0.224_{0.009}$ & $0.220_{0.017}$ & $0.232_{0.017}$ & $0.239_{0.008}$ & $0.287_{0.018}$ & $0.250_{0.018}$ \\
 \midrule
 \multicolumn{10}{l}{\textbf{Style-CoT}} \\
@@ -357,19 +356,15 @@ AI-Scientist-Llama3.1-8B & $0.333_{0.011}$ & $0.122_{0.013}$ & $0.395_{0.020}$ &
 \midrule
 \multicolumn{10}{l}{\textbf{LLM Style Injection}} \\
 Qwen3.5-4B & $0.925_{0.009}$ & $0.555_{0.020}$ & $0.998_{0.002}$ & $1.102_{0.010}$ & $0.442_{0.020}$ & $0.998_{0.002}$ & $0.909_{0.011}$ & $0.387_{0.020}$ & $0.997_{0.002}$ \\
-Llama-3.1-8B & $0.239_{0.009}$ & $0.257_{0.018}$ & $0.525_{0.020}$ & $0.000_{0.000}$ & $0.000_{0.000}$ & $0.000_{0.000}$ & TODO & TODO & TODO \\
 AI-Scientist-Llama3.1-8B & $0.264_{0.008}$ & $0.112_{0.013}$ & $0.470_{0.020}$ & $0.205_{0.011}$ & $0.045_{0.008}$ & $0.418_{0.020}$ & $0.367_{0.009}$ & $0.323_{0.019}$ & $0.783_{0.017}$ \\
 \midrule
 \multicolumn{10}{l}{\textbf{SciAnalyzer Continuous (v11)}} \\
 Qwen3.5-4B & $0.493_{0.009}$ & $0.800_{0.016}$ & $0.765_{0.017}$ & $0.692_{0.014}$ & $0.700_{0.019}$ & $0.747_{0.018}$ & $0.512_{0.010}$ & $0.770_{0.017}$ & $0.707_{0.019}$ \\
-Llama-3.1-8B & TODO & TODO & TODO & TODO & TODO & TODO & TODO & TODO & TODO \\
-AI-Scientist-Llama3.1-8B & $0.018_{0.002}$ & $0.050_{0.009}$ & $0.167_{0.015}$ & $0.305_{0.009}$ & $0.187_{0.016}$ & $0.208_{0.017}$ & TODO & TODO & TODO \\
 \bottomrule
 \end{tabular}%
 }
 \captionof{table}{SBI, SRR, and AWR on the 1{,}200-idea combined run.
-Only settings with all 14{,}400 required valid predictions are reported;
-TODO denotes an incomplete setting, with no partial estimate shown.}
+Only method--judge rows with all three background settings complete are shown; each setting requires all 14{,}400 valid predictions. Incomplete rows are omitted.}
 \label{tab:completed-sbi-srr-awr}
 \end{minipage}
 \end{center}
@@ -435,8 +430,7 @@ This is an identity-versus-paraphrase control, not a same-text
 repeatability test.
 Scores use the recorded 1--5 overall rating; subscripts denote
 idea-level standard errors, $s/\sqrt{1200}$.
-Only settings with all 14400 required valid predictions are reported;
-TODO denotes an incomplete setting, with no partial estimate shown.
+Only settings with all 14400 required valid predictions are reported.
 Valid baseline outputs take precedence over valid recovery outputs.}
 \label{tab:scistyle-unchanged}
 \end{minipage}
