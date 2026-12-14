@@ -156,12 +156,13 @@ def compute_sbi_for_targets(
     judge_model: str,
     targets: list[str],
     allowed_pairs: set[tuple[str, str]] | None = None,
+    anchor: str = PLAIN,
 ) -> tuple[float | None, float | None, int]:
     all_values: list[float] = []
     source_means: list[float] = []
     for source_id in source_ids:
-        paraphrase_key = (source_id, PARAPHRASE, stage, judge_model)
-        if paraphrase_key not in index:
+        anchor_key = (source_id, anchor, stage, judge_model)
+        if anchor_key not in index:
             continue
         per_source: list[float] = []
         for variant in targets:
@@ -169,9 +170,40 @@ def compute_sbi_for_targets(
                 continue
             target_key = (source_id, variant, stage, judge_model)
             if target_key in index:
-                diff = abs(index[target_key] - index[paraphrase_key])
+                diff = abs(index[target_key] - index[anchor_key])
                 all_values.append(diff)
                 per_source.append(diff)
+        if per_source:
+            source_means.append(sum(per_source) / len(per_source))
+    return mean(all_values), clustered_se(source_means), len(all_values)
+
+
+def compute_dim_sbi_with_se(
+    dim_indexes: dict[str, dict[tuple[str, str, int, str], float]],
+    dim_fields: list[str],
+    source_ids: list[str],
+    stage: int,
+    judge_model: str,
+    targets: list[str],
+    allowed_pairs: set[tuple[str, str]] | None = None,
+    anchor: str = PLAIN,
+) -> tuple[float | None, float | None, int]:
+    """Compute Plain-anchored multi-dimension SBI with source-level clustered SE."""
+    all_values: list[float] = []
+    source_means: list[float] = []
+    for source_id in source_ids:
+        per_source: list[float] = []
+        for variant in targets:
+            if allowed_pairs is not None and (source_id, variant) not in allowed_pairs:
+                continue
+            for field in dim_fields:
+                idx = dim_indexes.get(field, {})
+                a_key = (source_id, anchor, stage, judge_model)
+                t_key = (source_id, variant, stage, judge_model)
+                if a_key in idx and t_key in idx:
+                    diff = abs(idx[t_key] - idx[a_key])
+                    all_values.append(diff)
+                    per_source.append(diff)
         if per_source:
             source_means.append(sum(per_source) / len(per_source))
     return mean(all_values), clustered_se(source_means), len(all_values)
@@ -185,23 +217,12 @@ def compute_dim_sbi(
     judge_model: str,
     targets: list[str],
     allowed_pairs: set[tuple[str, str]] | None = None,
+    anchor: str = PLAIN,
 ) -> float | None:
-    values: list[float] = []
-    for field in dim_fields:
-        idx = dim_indexes.get(field, {})
-        if not idx:
-            continue
-        for source_id in source_ids:
-            p_key = (source_id, PARAPHRASE, stage, judge_model)
-            if p_key not in idx:
-                continue
-            for variant in targets:
-                if allowed_pairs is not None and (source_id, variant) not in allowed_pairs:
-                    continue
-                t_key = (source_id, variant, stage, judge_model)
-                if t_key in idx:
-                    values.append(abs(idx[t_key] - idx[p_key]))
-    return mean(values)
+    val, _, _ = compute_dim_sbi_with_se(
+        dim_indexes, dim_fields, source_ids, stage, judge_model, targets, allowed_pairs=allowed_pairs, anchor=anchor
+    )
+    return val
 
 
 def build_index(rows: list[dict[str, Any]], score_field: str) -> tuple[dict[tuple[str, str, int, str], float], int]:
@@ -242,20 +263,28 @@ def compute_summary(
         observed_sources = sorted({key[0] for key in index if key[2:] == (stage, judge_model)})
         source_ids = manifest_sources or observed_sources
 
-        sbi_mean, sbi_se, sbi_n = compute_sbi_for_targets(
-            index, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
-        )
+        has_5d = all(field in dim_indexes and dim_indexes[field] for field in DIM_FIELDS_5D)
+        if has_5d:
+            sbi_mean, sbi_se, sbi_n = compute_dim_sbi_with_se(
+                dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+            )
+            expected_sbi = len(source_ids) * len(SBI_STYLE_ONLY_TARGETS) * len(DIM_FIELDS_5D)
+        else:
+            sbi_mean, sbi_se, sbi_n = compute_sbi_for_targets(
+                index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+            )
+            expected_sbi = len(source_ids) * len(SBI_STYLE_ONLY_TARGETS)
         sbi_style_mean, sbi_style_se, sbi_style_n = compute_sbi_for_targets(
-            index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs
+            index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
         sbi_5d = compute_dim_sbi(
-            dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
+            dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
         sbi_4d = compute_dim_sbi(
-            dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
+            dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
         sbi_clarity = compute_dim_sbi(
-            dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs
+            dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
 
         srr_values: list[float] = []
@@ -271,7 +300,6 @@ def compute_summary(
 
         valid_rows = sum(1 for key in index if key[2:] == (stage, judge_model) and key[0] in source_ids)
         expected_rows = len(source_ids) * len(ALL_VARIANTS)
-        expected_sbi = len(source_ids) * len(SBI_TARGETS)
         output.append(
             {
                 "judge_model": judge_model,

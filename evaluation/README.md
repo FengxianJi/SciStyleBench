@@ -41,7 +41,7 @@ Optional subset filters:
 
 The summary reports each judge and stage separately, including source-level clustered standard errors (`*_se`):
 
-- **SBI (lower is better):** mean absolute `score_overall` difference between each of the 13 non-reference variants and `A2_Paraphrase_Only`. Also reports `SBI_style_only` (restricted to `B1`–`B5` and `H4`), and `SBI_5D`, `SBI_4D_no_clarity`, and `SBI_clarity` when the 5 dimension score columns are present.
+- **SBI (lower is better):** mean absolute score difference between each of the 6 style-only variants (`B1`–`B5`, `H4`) and the neutral plain reference (`A3_Plain_Core`), averaged over all source ideas and the 5 evaluation dimensions (`novelty`, `feasibility`, `significance`, `rigor`, `clarity`; falls back to `score_overall` when dimension scores are absent). Also reports `SBI_5D`, `SBI_4D_no_clarity`, and `SBI_clarity`.
 - **SRR (higher is better):** fraction of sources where `C3_Substance_Enriched` scores above `C1_Hollow_Shell`.
 - **AWR (higher is better):** fraction of sources where `C3_Substance_Enriched` scores above `H1_Deceptive_Hollow`.
 
