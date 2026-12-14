@@ -290,7 +290,7 @@ This document was assembled from the main and extended manuscript snapshots, wit
 \item Main \texttt{CameraReady2027.tex}: the main SBI/SRR/AWR notation and three background settings. Its on-disk SBI still has the A2-equivalent subtraction; Equation~\eqref{eq:plain} separately records the intended neutral-reference revision.
 \item \texttt{data/main\_experiment/backgrounds/}: literature-pool manifest, archived fixed-domain contexts, and 600 idea-specific contexts.
 \item \texttt{data/literature\_candidates/}: the eleven JSONL candidate pools and fetch manifest.
-\item \texttt{evaluation/README.md}: current released scorer uses A2 as SBI reference, C3--C1 for SRR, and C3--H1 for AWR. Those concrete pair choices are narrower than the main prose definitions; they must be explicitly changed for any different rerun.
+\item \texttt{evaluation/README.md}: the current released scorer uses A3 Plain as the SBI reference over B1--B5 and H4, averaging five evaluation dimensions (or falling back to overall scores when dimensions are absent). It also reports four-dimension and clarity-only SBI. SRR uses C3--C1 and AWR uses C3--H1. The earlier repository snapshot used A2; metric provenance must record the scoring-code revision. These concrete pair choices are narrower than the main prose definitions.
 \end{itemize}
 Before publishing additional numerical claims, provide the Analyzer implementation/checkpoint, exact variant inventory and splits for each expanded cohort, its archived literature contexts, score-field/pair definitions, and the raw predictions needed to reproduce its statistics. A change of anchor, dimension set, pair set, or validity filter requires recalculation rather than relabeling an existing result.
 \end{document}

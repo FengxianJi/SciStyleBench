@@ -25,13 +25,9 @@ SciStyleBench/
 │   └── create_source_disjoint_split.py # Strict 420/60/120 source-disjoint split verifier
 │
 ├── analysis/
-│   ├── FIGURE_AND_TABLE_AUDIT.md      # Figs. 1-4 & Table 1 alignment audit
-│   ├── plot_fig4_aligned.py           # Reproduces Figure 4 aligned with Table 1
 │   ├── baseline_a3_normalize.py       # A3 Normalize-then-Judge baseline
 │   ├── baseline_statistical_correction.py # LOSO statistical style correction baseline
-│   ├── analyze_topk_churn.py          # Counterfactual Top-K membership churn (Direct vs Extractor)
-│   ├── tables/                        # Table 1 recomputed with source-level clustered SE
-│   └── figures/                       # Aligned Figure 4 & Figure 3 architecture
+│   └── analyze_topk_churn.py          # Counterfactual Top-K membership churn (Direct vs Extractor)
 │
 └── data/
     ├── calibration/                   # 10-source / 150-variant calibration set
@@ -149,14 +145,11 @@ python evaluation/compute_metrics.py \
 python training/train_extractor_sft_kl.py --mode style_only --dry-run
 python training/train_extractor_sft_kl.py --mode full --dry-run
 
-# 5. Verify & regenerate Figure 4 aligned with Table 1 clustered SE
-python analysis/plot_fig4_aligned.py --verify-only
-
-# 6. Run rebuttal baselines & Top-K membership churn
+# 5. Run rebuttal baselines & Top-K membership churn
 python analysis/baseline_a3_normalize.py --judge-results /path/to/a3_results.jsonl --output /tmp/a3_metrics.csv
 python analysis/baseline_statistical_correction.py --judge-results /path/to/direct_results.jsonl --output /tmp/stat_corr.csv
 python analysis/analyze_topk_churn.py --judge-results /path/to/judge_results.jsonl --output /tmp/topk_churn.csv
 ```
 
-See [`evaluation/README.md`](evaluation/README.md) and [`analysis/FIGURE_AND_TABLE_AUDIT.md`](analysis/FIGURE_AND_TABLE_AUDIT.md) for full details.
+See [`evaluation/README.md`](evaluation/README.md) for full details.
 
