@@ -6,7 +6,7 @@ SciStyleBench is the benchmark dataset and evaluation toolkit for *Style Wins, S
 
 [Additional experiment settings and mathematical definitions (PDF)](additional_experiment.pdf) · [LaTeX source](additional_experiment.tex)
 
-The document focuses on substance-preserving style interventions, SciStyleAnalyzer, SBI/OverallGap/HBSR, literature-context evaluation, and the complete style-only result table. It distinguishes predicted style intensity from score-gap diagnostics; legacy mixed-content result tables are excluded.
+The document focuses on substance-preserving style interventions, SciStyleAnalyzer, SBI/OverallGap/HBSR, literature-context evaluation, and the complete style-only result table. It distinguishes predicted style intensity from score-gap diagnostics; the split mixed-content and identity--paraphrase tables are retained separately from the primary style-only results.
 
 ## Repository Structure
 
