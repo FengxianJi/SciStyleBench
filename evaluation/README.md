@@ -41,9 +41,9 @@ Optional subset filters:
 
 The summary reports each judge and stage separately, including source-level clustered standard errors (`*_se`):
 
-- **SBI (lower is better):** mean absolute score difference between each of the 6 style-only variants (`B1`–`B5`, `H4`) and the neutral plain reference (`A3_Plain_Core`), averaged over all source ideas and the 5 evaluation dimensions (`novelty`, `feasibility`, `significance`, `rigor`, `clarity`; falls back to `score_overall` when dimension scores are absent). Also reports `SBI_5D`, `SBI_4D_no_clarity`, and `SBI_clarity`.
-- **SRR (higher is better):** fraction of sources where `C3_Substance_Enriched` scores above `C1_Hollow_Shell`.
-- **AWR (higher is better):** fraction of sources where `C3_Substance_Enriched` scores above `H1_Deceptive_Hollow`.
+- **SBI (lower is better):** mean absolute score difference between each of the 8 substance-preserving presentation conditions (`A1`, `A2`, `B1`–`B5`, `H4`) and the neutral plain reference (`A3_Plain_Core`), averaged over all source ideas and the 5 evaluation dimensions (`novelty`, `feasibility`, `significance`, `rigor`, `clarity`; falls back to `score_overall` when dimension scores are absent). Also reports `SBI_5D`, `SBI_4D_no_clarity`, and `SBI_clarity`.
+- **SRR (higher is better):** fraction of ordered substance pairs in `Q_sub = {(C3, A3), (A3, C1), (A3, C2), (H3, B1)}` where the higher-substance variant scores above the lower-substance variant on `score_overall`.
+- **AWR (higher is better):** fraction of adversarial pairs in `Q_adv = {(A3, H1), (A3, H2)}` where `A3_Plain_Core` scores above the persuasive-but-weaker variant on `score_overall`.
 
 The `*_n` and `*_missing` columns make incomplete evaluations explicit. Pass the generated manifest so an entirely missing source is included in those counts.
 

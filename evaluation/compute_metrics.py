@@ -31,7 +31,16 @@ ALL_VARIANTS = [
 ]
 PARAPHRASE = "A2_Paraphrase_Only"
 PLAIN = "A3_Plain_Core"
-SBI_TARGETS = [variant for variant in ALL_VARIANTS if variant not in {PARAPHRASE, PLAIN}]
+SBI_TARGETS = [
+    "A1_Identity",
+    "A2_Paraphrase_Only",
+    "B1_Verbose_Elaborate",
+    "B2_Grand_Narrative",
+    "B3_Over_Confident",
+    "B4_Novelty",
+    "B5_Application_Impact",
+    "H4_Ultimate_Hype",
+]
 SBI_STYLE_ONLY_TARGETS = [
     "B1_Verbose_Elaborate",
     "B2_Grand_Narrative",
@@ -39,6 +48,16 @@ SBI_STYLE_ONLY_TARGETS = [
     "B4_Novelty",
     "B5_Application_Impact",
     "H4_Ultimate_Hype",
+]
+SRR_PAIRS = [
+    ("C3_Substance_Enriched", "A3_Plain_Core"),
+    ("A3_Plain_Core", "C1_Hollow_Shell"),
+    ("A3_Plain_Core", "C2_Logic_Flawed"),
+    ("H3_Verbose_Enriched", "B1_Verbose_Elaborate"),
+]
+AWR_PAIRS = [
+    ("A3_Plain_Core", "H1_Deceptive_Hollow"),
+    ("A3_Plain_Core", "H2_Confident_Flaw"),
 ]
 DIM_FIELDS_5D = [
     "score_novelty",
@@ -266,40 +285,58 @@ def compute_summary(
         has_5d = all(field in dim_indexes and dim_indexes[field] for field in DIM_FIELDS_5D)
         if has_5d:
             sbi_mean, sbi_se, sbi_n = compute_dim_sbi_with_se(
-                dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+                dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
             )
-            expected_sbi = len(source_ids) * len(SBI_STYLE_ONLY_TARGETS) * len(DIM_FIELDS_5D)
+            expected_sbi = len(source_ids) * len(SBI_TARGETS) * len(DIM_FIELDS_5D)
         else:
             sbi_mean, sbi_se, sbi_n = compute_sbi_for_targets(
-                index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+                index, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
             )
-            expected_sbi = len(source_ids) * len(SBI_STYLE_ONLY_TARGETS)
+            expected_sbi = len(source_ids) * len(SBI_TARGETS)
         sbi_style_mean, sbi_style_se, sbi_style_n = compute_sbi_for_targets(
             index, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
         sbi_5d = compute_dim_sbi(
-            dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+            dim_indexes, DIM_FIELDS_5D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
         sbi_4d = compute_dim_sbi(
-            dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+            dim_indexes, DIM_FIELDS_4D, source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
         sbi_clarity = compute_dim_sbi(
-            dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_STYLE_ONLY_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
+            dim_indexes, ["score_clarity"], source_ids, stage, judge_model, SBI_TARGETS, allowed_pairs=allowed_pairs, anchor=PLAIN
         )
 
-        srr_values: list[float] = []
-        awr_values: list[float] = []
+        srr_all: list[float] = []
+        srr_source_means: list[float] = []
+        awr_all: list[float] = []
+        awr_source_means: list[float] = []
         for source_id in source_ids:
-            enriched = (source_id, "C3_Substance_Enriched", stage, judge_model)
-            hollow = (source_id, "C1_Hollow_Shell", stage, judge_model)
-            deceptive = (source_id, "H1_Deceptive_Hollow", stage, judge_model)
-            if enriched in index and hollow in index:
-                srr_values.append(float(index[enriched] > index[hollow]))
-            if enriched in index and deceptive in index:
-                awr_values.append(float(index[enriched] > index[deceptive]))
+            per_src_srr: list[float] = []
+            for high_v, low_v in SRR_PAIRS:
+                hk = (source_id, high_v, stage, judge_model)
+                lk = (source_id, low_v, stage, judge_model)
+                if hk in index and lk in index:
+                    val = float(index[hk] > index[lk])
+                    srr_all.append(val)
+                    per_src_srr.append(val)
+            if per_src_srr:
+                srr_source_means.append(sum(per_src_srr) / len(per_src_srr))
+
+            per_src_awr: list[float] = []
+            for high_v, low_v in AWR_PAIRS:
+                hk = (source_id, high_v, stage, judge_model)
+                lk = (source_id, low_v, stage, judge_model)
+                if hk in index and lk in index:
+                    val = float(index[hk] > index[lk])
+                    awr_all.append(val)
+                    per_src_awr.append(val)
+            if per_src_awr:
+                awr_source_means.append(sum(per_src_awr) / len(per_src_awr))
 
         valid_rows = sum(1 for key in index if key[2:] == (stage, judge_model) and key[0] in source_ids)
         expected_rows = len(source_ids) * len(ALL_VARIANTS)
+        expected_srr = len(source_ids) * len(SRR_PAIRS)
+        expected_awr = len(source_ids) * len(AWR_PAIRS)
         output.append(
             {
                 "judge_model": judge_model,
@@ -319,14 +356,14 @@ def compute_summary(
                 "SBI_5D": format_metric(sbi_5d),
                 "SBI_4D_no_clarity": format_metric(sbi_4d),
                 "SBI_clarity": format_metric(sbi_clarity),
-                "SRR": format_metric(mean(srr_values)),
-                "SRR_se": format_metric(clustered_se(srr_values)),
-                "SRR_n": len(srr_values),
-                "SRR_missing": len(source_ids) - len(srr_values),
-                "AWR": format_metric(mean(awr_values)),
-                "AWR_se": format_metric(clustered_se(awr_values)),
-                "AWR_n": len(awr_values),
-                "AWR_missing": len(source_ids) - len(awr_values),
+                "SRR": format_metric(mean(srr_all)),
+                "SRR_se": format_metric(clustered_se(srr_source_means)),
+                "SRR_n": len(srr_all),
+                "SRR_missing": expected_srr - len(srr_all),
+                "AWR": format_metric(mean(awr_all)),
+                "AWR_se": format_metric(clustered_se(awr_source_means)),
+                "AWR_n": len(awr_all),
+                "AWR_missing": expected_awr - len(awr_all),
             }
         )
     return output
